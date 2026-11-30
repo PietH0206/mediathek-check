@@ -118,6 +118,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
   <div class="yb" id="yb" hidden>
     <button type="button" class="pri" id="ybGo">Jahre ermitteln</button>
     <button type="button" id="spConn" hidden>Mit Spotify verbinden</button>
+    <span id="spIdBox" hidden class="row"><input id="spIdIn" placeholder="Spotify Client-ID" style="width:20em"><button type="button" id="spIdGo">Speichern &amp; verbinden</button></span>
     <button type="button" id="ybStop" hidden>Stopp</button>
     <button type="button" id="ybAcc" hidden></button>
     <span id="ybMsg" class="small"></span>
@@ -338,13 +339,13 @@ function rowHtml(t,i,prev){const c=ch.get(t.pid)||{};
   <td>${t.pls.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}${A(t).map(n=>`<span class="chip add">+ ${esc(n)}<button type="button" data-rm="${esc(n)}" aria-label="Entfernen">×</button></span>`).join('')}</td>
   <td class="small mute">${t.added?new Date(t.added).toLocaleDateString('de-DE'):''}</td></tr>`}
 const WEB=!window.claude;
-const SP_ID='c5517ec81bfe42e791bed692f8b22d5b',SP_RED=location.origin+location.pathname;
+const spId=()=>store.get('mc_spid')||'',SP_RED=location.origin+location.pathname;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const spTok=()=>{try{return JSON.parse(store.get('mc_sp')||'null')}catch(e){return null}};
 async function spLogin(){const a=new Uint8Array(48);crypto.getRandomValues(a);const v=btoa(String.fromCharCode(...a)).replace(/[+/=]/g,c=>({'+':'-','/':'_','=':''}[c]));
   const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));const c=btoa(String.fromCharCode(...h)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  store.set('mc_spv',v);location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:SP_ID,redirect_uri:SP_RED,code_challenge_method:'S256',code_challenge:c})}
-async function spTokenReq(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:SP_ID,...body})});
+  store.set('mc_spv',v);location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:spId(),redirect_uri:SP_RED,code_challenge_method:'S256',code_challenge:c})}
+async function spTokenReq(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:spId(),...body})});
   if(!r.ok)throw new Error('token');const j=await r.json();const old=spTok()||{};store.set('mc_sp',JSON.stringify({at:j.access_token,rt:j.refresh_token||old.rt,exp:Date.now()+(j.expires_in-60)*1000}));}
 async function spAccess(){let t=spTok();if(!t)return null;if(Date.now()>t.exp){try{await spTokenReq({grant_type:'refresh_token',refresh_token:t.rt})}catch(e){store.set('mc_sp','');return null}t=spTok()}return t.at}
 async function spHandleRedirect(){const u=new URL(location.href),code=u.searchParams.get('code');if(!code)return;history.replaceState(null,'',SP_RED);
@@ -461,7 +462,8 @@ $('#dl').addEventListener('click',async()=>{try{await dl.save({filename:`Mediath
 let sure=false;$('#drop2').addEventListener('click',()=>{const b=$('#drop2');if(!sure){sure=true;b.textContent='Wirklich verwerfen?';setTimeout(()=>{sure=false;b.textContent='Verwerfen'},3000);return}ch.clear();sug.clear();store.set('mc_draft','');sure=false;b.textContent='Verwerfen';refresh()});
 $('#done').addEventListener('click',()=>{const t=iso(new Date());store.set('mc_done',new Date().toISOString());store.set('mc_since',t);store.set('mc_draft','');$('#since').value=t;$('#lastinfo').textContent=`letzte Prüfung am ${new Date().toLocaleDateString('de-DE')}`;$('#done').textContent='Gespeichert ✓';setTimeout(()=>$('#done').textContent='Prüfung abschließen',2500)});
 $('#ybGo').addEventListener('click',()=>WEB?findYearsWeb():findYears());
-$('#spConn').addEventListener('click',()=>{saveDraft();spLogin()});
+$('#spConn').addEventListener('click',()=>{if(!spId()){$('#spIdBox').hidden=false;$('#spIdIn').focus();return}saveDraft();spLogin()});
+$('#spIdGo').addEventListener('click',()=>{const v=$('#spIdIn').value.trim();if(!/^[0-9a-f]{32}$/i.test(v)){$('#spIdIn').focus();return}store.set('mc_spid',v);saveDraft();spLogin()});
 $('#ybStop').addEventListener('click',()=>yctl?.abort());
 $('#ybAcc').addEventListener('click',()=>{for(const t of T){const g=sug.get(t.pid);if(g&&g.sure&&g.year&&g.year!==Y(t))setCh(t,'year',g.year)}refresh()});
 try{window.claude?.use?.('sample')?.then(f=>{smp=f;if(T.length)renderYB()}).catch(()=>{})}catch(e){}

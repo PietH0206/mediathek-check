@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mediathek-Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhiges Werkzeug für die monatliche Plattenkisten-Pflege, direkt und deutsch
+   IDEA: ein Plattenkisten-Sortierer – Fächer (Filter) oben, Kiste (Tabelle) darunter
+   PICTURE: Jahrzehnte als Fächerreihe mit Balken, darüber die Prüf-Fächer mit großen Zahlen
+   COLOUR and TYPE: Weiß/Tiefschwarz, Himbeerrot als Akzent, Blau für geplante Änderungen; Archivo + Inter
+   LAYOUT: Kopf mit Laden, Fächer, Kiste, Änderungs-Leiste unten klebend */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111217);--panel:light-dark(#f3f3f6,#1b1c23);--ink:light-dark(#15161b,#ececf1);--mute:light-dark(#5c5f6e,#9c9fb1);--line:light-dark(#e1e2e9,#2b2d38);--acc:light-dark(#d4245a,#ff5d8b);--acc2:light-dark(#2d4ed6,#8299ff);--edit:light-dark(#e8edff,#1f2747);--warn:light-dark(#fff1d6,#3a2d12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}h2{font-size:22px;font-weight:600}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-within{outline:3px solid var(--acc2);outline-offset:2px}
+input,select{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:28px;display:grid;gap:14px;justify-items:start;background:var(--panel)}
+.drop.over{border-color:var(--acc)}
+.drop ol{margin:0;padding-left:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:18px}
+.bin{all:unset;box-sizing:border-box;cursor:pointer;border-radius:14px;padding:14px 16px;background:var(--panel);border:2px solid transparent;display:grid;gap:2px}
+.bin b{font:800 34px/1 Archivo,sans-serif}.bin span{font-size:14px;color:var(--mute)}
+.bin.on{border-color:var(--acc)}.bin.on b{color:var(--acc)}.bin.zero b{color:var(--mute)}
+.bin:focus-visible{outline:3px solid var(--acc2)}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:6px;align-items:end;height:150px;margin-top:20px}
+.dec button{all:unset;cursor:pointer;display:grid;grid-template-rows:1fr auto auto;height:100%;text-align:center;font-size:13px}
+.dec i{align-self:end;display:block;background:var(--acc2);border-radius:6px 6px 0 0;min-height:3px;opacity:.85}
+.dec button.on i{background:var(--acc)}.dec small{color:var(--mute)}
+.dec button:focus-visible{outline:3px solid var(--acc2)}
+.since{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.bulk{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;display:none}
+.bulk.on{display:flex}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.t b{display:block;font-weight:600}td.t span{color:var(--mute);font-size:14px}
+td input.yr{width:5.5em}td input.gn{width:11em}
+input.ed{background:var(--edit);border-color:var(--acc2)}
+tr.alt td{background:var(--panel)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0;white-space:nowrap}
+.chip.add{border-color:var(--acc2);color:var(--acc2)}
+.chip button{all:unset;cursor:pointer;padding:0 2px;font-weight:700}
+.tag{font-size:12px;color:var(--acc);font-weight:600}
+.gv{display:grid;gap:12px;margin:14px 0}
+.gv>div{background:var(--panel);border-radius:12px;padding:12px 14px}
+.gv label{margin-right:14px;white-space:nowrap}
+.dock{position:sticky;bottom:0;z-index:4;background:var(--ink);color:var(--bg);padding:12px max(5vw,16px)}
+.dock .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.dock button{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
+.dock button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.dock select{background:var(--ink);color:var(--bg)}
+.warn{background:var(--warn);border-radius:12px;padding:12px 16px;font-size:14px}
+pre{background:var(--panel);padding:14px;border-radius:10px;font-size:13px;max-height:340px;overflow:auto}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+[hidden]{display:none!important}
+.yb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--edit);border-radius:12px;padding:12px 14px;margin:12px 0}
+.sg{display:block;margin-top:4px;font-size:13px;white-space:nowrap}
+.sg button{all:unset;cursor:pointer;color:var(--acc2);font-weight:600;padding:2px 0}
+.sg.unsure button{color:var(--acc)}
+.mob{display:none}@media(max-width:600px){.mob{display:inline-block}.bulk,.dock{position:static}}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.dec i{transition:height .4s ease}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="head">
+    <div><h1>Mediathek-Check</h1><p class="mute" id="sub" style="margin:6px 0 0">Neue Songs einsortieren, Jahr und Genre prüfen, Duplikate finden.</p></div>
+    <div class="row" id="topActions" hidden><label class="small"><input type="file" id="file2" accept=".xml" hidden><button type="button" id="reload">Neue Library.xml laden</button></label></div>
+  </div>
+
+  <div id="start" style="margin-top:22px">
+    <label class="drop" id="drop">
+      <h2>Library.xml hier ablegen</h2>
+      <ol class="mute">
+        <li>In der Musik-App bzw. iTunes: Ablage → Mediathek → Mediathek exportieren…</li>
+        <li>Die Datei <code>Library.xml</code> hier reinziehen oder auswählen.</li>
+        <li>Alles bleibt in deinem Browser, nichts wird hochgeladen.</li>
+      </ol>
+      <div class="row"><input type="file" id="file" accept=".xml"><button type="button" id="demo">Beispiel ansehen</button></div>
+      <p id="err" class="tag" hidden></p>
+      <p class="small mute" id="spStart" hidden></p>
+    </label>
+  </div>
+
+  <div id="app" hidden>
+    <div class="since"><span>Neu seit</span><input type="date" id="since"><span class="mute small" id="lastinfo"></span></div>
+    <div class="bins" id="bins"></div>
+    <div class="dec" id="dec" aria-label="Songs nach Jahrzehnt"></div>
+    <p class="mute small" id="demoNote" hidden>Beispieldaten, frei erfunden zusammengestellt.</p>
+  </div>
+</div></section>
+
+<section class="band" id="list" hidden style="padding-top:0"><div class="wrap">
+  <div class="row" style="justify-content:space-between">
+    <h2 id="ltitle"></h2>
+    <div class="row" style="flex:0 1 420px"><input type="search" id="q" placeholder="Titel, Interpret, Album suchen" style="flex:1"><button type="button" id="allBtn" class="mob">Alle auswählen</button></div>
+  </div>
+  <p class="mute small" id="lhint" style="margin:6px 0 0"></p>
+  <div class="gv" id="gv" hidden></div>
+  <div class="yb" id="yb" hidden>
+    <button type="button" class="pri" id="ybGo">Jahre ermitteln</button>
+    <button type="button" id="spConn" hidden>Mit Spotify verbinden</button>
+    <button type="button" id="ybStop" hidden>Stopp</button>
+    <button type="button" id="ybAcc" hidden></button>
+    <span id="ybMsg" class="small"></span>
+  </div>
+  <div class="bulk row" id="bulk">
+    <b id="selN"></b>
+    <input id="bYear" inputmode="numeric" maxlength="4" placeholder="Jahr" style="width:6em"><button type="button" id="bYearGo">Jahr setzen</button>
+    <input id="bGenre" list="genres" placeholder="Genre" style="width:10em"><button type="button" id="bGenreGo">Genre setzen</button>
+    <select id="bPl"></select><input id="bPlNew" placeholder="Name der neuen Playlist" hidden><button type="button" id="bPlGo">Zu Playlist</button>
+    <button type="button" id="bClear">Auswahl aufheben</button>
+  </div>
+  <table class="stack">
+    <thead><tr><th><input type="checkbox" id="all" aria-label="Alle auswählen"></th><th>Titel</th><th>Album</th><th>Jahr</th><th>Genre</th><th>Playlists</th><th>Hinzugefügt</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="row" style="justify-content:center;margin-top:14px"><button type="button" id="more" hidden></button></div>
+  <datalist id="genres"></datalist>
+
+  <details>
+    <summary>Jahrzehnte automatisch als Playlists</summary>
+    <p>Das macht die Musik-App selbst besser als jedes Skript: Ablage → Neu → Intelligente Wiedergabeliste, Regel „Jahr liegt im Bereich 1980 bis 1989“. Sie füllt sich bei jedem neuen Song von selbst. In rekordbox geht dasselbe über eine intelligente Playlist mit der Regel Jahr. Darum lohnt sich hier vor allem die Pflege des Jahres.</p>
+  </details>
+  <details>
+    <summary>So wendest du die Änderungen an</summary>
+    <div class="warn">
+      <p style="margin-top:0"><b>Vorher:</b> In rekordbox Datei → Bibliothek → Bibliothek sichern. In der Musik-App unter Einstellungen → Dateien „Ordner organisiert halten“ ausschalten, sonst werden Dateien umbenannt und rekordbox findet sie nicht mehr.</p>
+      <p><b>Ausführen:</b> Skript kopieren, das Programm „Skript-Editor“ öffnen (Programme → Dienstprogramme), neues Dokument, einfügen, auf ▶ klicken. Am Ende meldet ein Fenster, wie viele Songs geändert wurden.</p>
+      <p style="margin-bottom:0"><b>Nachher:</b> In rekordbox die betroffenen Tracks markieren → Rechtsklick → Tag-Informationen neu laden. Cues und Hot Cues bleiben erhalten. Dann „Prüfung abschließen“ drücken, damit nächsten Monat nur die neuen Songs auftauchen.</p>
+    </div>
+  </details>
+  <div id="prevWrap" hidden><h2 style="margin-top:20px">Skript-Vorschau</h2><pre><code id="prev"></code></pre></div>
+</div></section>
+
+<div class="dock" id="dock" hidden><div class="wrap">
+  <span id="sum"></span>
+  <div class="row">
+    <select id="target" aria-label="Programm"><option value="Music">Musik-App (macOS 10.15+)</option><option value="iTunes">iTunes (älteres macOS)</option></select>
+    <button type="button" id="show">Vorschau</button>
+    <button type="button" id="dl" hidden>Herunterladen</button>
+    <button type="button" class="pri" id="copy">Skript kopieren</button>
+    <button type="button" id="drop2">Verwerfen</button>
+    <button type="button" id="done">Prüfung abschließen</button>
+  </div>
+</div></div>
+
+<script>
+/*PARSER*/
+function parsePlist(s){
+  const dec=v=>v.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/gi,(m,e)=>e==='amp'?'&':e==='lt'?'<':e==='gt'?'>':e==='quot'?'"':e==='apos'?"'":String.fromCodePoint(e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):parseInt(e.slice(1),10)));
+  const re=/<(\/?)(dict|array|key|string|integer|real|date|data|true|false)\s*(\/?)>/g;
+  const st=[];let root,m;
+  const put=v=>{const top=st[st.length-1];if(!top){root=v;return}if(Array.isArray(top.v))top.v.push(v);else{top.v[top.k]=v;top.k=null}};
+  while((m=re.exec(s))){
+    const [,close,tag,self]=m;
+    if(self){put(tag==='true'?true:tag==='false'?false:tag==='dict'?{}:tag==='array'?[]:'');continue}
+    if(close){if(tag==='dict'||tag==='array')st.pop();continue}
+    if(tag==='dict'||tag==='array'){const v=tag==='dict'?{}:[];put(v);st.push({v,k:null});continue}
+    const end=s.indexOf('</'+tag+'>',re.lastIndex);if(end<0)break;
+    const raw=s.slice(re.lastIndex,end);re.lastIndex=end+tag.length+3;
+    if(tag==='key')st[st.length-1].k=dec(raw);
+    else put(tag==='integer'?parseInt(raw,10):tag==='real'?parseFloat(raw):dec(raw));
+  }
+  return root;
+}
+function demoXML(){
+  const day=864e5,now=Date.now();
+  const S=[
+    ['Billie Jean','Michael Jackson','Thriller',1982,'Pop',900,['Party Warm-up']],
+    ['Take On Me','a-ha','Hunting High and Low',1985,'Pop',880,['Party Warm-up']],
+    ['Take On Me','a-ha','Die Hits der 80er',2019,'Pop',400,[],1],
+    ['Mr. Brightside','The Killers','Hot Fuss',2004,'Rock',700,['Peak Time']],
+    ['Wonderwall','Oasis',"(What's the Story) Morning Glory?",1995,'Britpop',650,[]],
+    ["Don't Stop Me Now",'Queen','Jazz (2011 Remaster)',2011,'Rock',640,['Peak Time']],
+    ['Atemlos durch die Nacht','Helene Fischer','Farbenspiel',2013,'Schlager',600,['Schlager & Ballermann']],
+    ['Ein Stern (der deinen Namen trägt)','DJ Ötzi & Nik P.','Sternstunden',2007,'schlager',590,['Schlager & Ballermann']],
+    ['Levels','Avicii','Levels',2011,'Dance',560,['Peak Time']],
+    ['Titanium','David Guetta feat. Sia','Nothing but the Beat',2011,'Dance',550,['Peak Time']],
+    ['Blinding Lights','The Weeknd','After Hours',2019,'Pop',500,['Party Warm-up','Peak Time']],
+    ['Uptown Funk','Mark Ronson feat. Bruno Mars','Uptown Special',2014,'Funk',480,['Party Warm-up']],
+    ['September','Earth, Wind & Fire','The Best of Earth, Wind & Fire, Vol. 1',0,'R&B',470,['Dinner']],
+    ["Let's Groove",'Earth, Wind & Fire','Raise!',1981,'R & B',460,['Party Warm-up']],
+    ['In Da Club','50 Cent',"Get Rich or Die Tryin'",2003,'Hip-Hop',450,['Peak Time']],
+    ['Lose Yourself','Eminem','8 Mile',2002,'Hip Hop',440,[]],
+    ['Still D.R.E.','Dr. Dre feat. Snoop Dogg','2001',1999,'HipHop',430,[]],
+    ['Dancing Queen','ABBA','Arrival',1976,'Pop',420,['Party Warm-up']],
+    ['Sweet Caroline','Neil Diamond','Brother Love\'s Travelling Salvation Show',1969,'Pop',410,['Peak Time']],
+    ['Mambo No. 5','Lou Bega','A Little Bit of Mambo',1999,'Pop',400,['Party Warm-up']],
+    ['Freed from Desire','Gala','Come into My Life',1996,'Dance',390,['Peak Time']],
+    ['Perfect','Ed Sheeran','÷',2017,'Pop',380,['Hochzeit Eröffnungstanz']],
+    ['A Thousand Years','Christina Perri','The Twilight Saga: Breaking Dawn',2011,'Soundtrack',370,['Hochzeit Eröffnungstanz']],
+    ["Can't Help Falling in Love",'Elvis Presley','Blue Hawaii',1961,'Rock',360,['Hochzeit Eröffnungstanz','Dinner']],
+    ['99 Luftballons','Nena','Nena',1983,'NDW',350,[]],
+    ['Major Tom (Völlig losgelöst)','Peter Schilling','Fehler im System',0,'Neue Deutsche Welle',340,[]],
+    ['Tage wie diese','Die Toten Hosen','Ballast der Republik',2012,'Deutschrock',330,['Peak Time']],
+    ['Rock Your Body','Justin Timberlake','Justified',2002,'Pop',320,['Party Warm-up']],
+    ['Rock Your Body','Justin Timberlake','Bravo Hits 41',2003,'Pop',310,[],1],
+    ['Flowers','Miley Cyrus','Endless Summer Vacation',2023,'',20,[]],
+    ['Komet','Udo Lindenberg & Apache 207','Komet',2023,'Deutschpop',18,[]],
+    ['Zukunft Pink','Peter Fox feat. Inéz','Love Songs',2022,'Deutsch-Pop',15,[]],
+    ['Layla','DJ Robin & Schürze','Layla',2022,'Ballermann',12,[]],
+    ['Shallow','Lady Gaga & Bradley Cooper','A Star Is Born Soundtrack',0,'Soundtrack',10,[]],
+    ['Espresso','Sabrina Carpenter',"Short n' Sweet",2024,'Pop',8,[]],
+    ['Last Christmas','Wham!','Last Christmas (Remastered)',2023,'Pop',5,[]],
+    ['Freed from Desire (Extended Mix)','Gala','Freed from Desire',0,'dance',3,[]]
+  ];
+  const x=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const pid=i=>(0xA1B2C3D400000000n+BigInt(i*7919)).toString(16).toUpperCase();
+  let tr='',pl={};
+  S.forEach((s,i)=>{const id=1000+i;
+    tr+=`<key>${id}</key><dict><key>Track ID</key><integer>${id}</integer><key>Name</key><string>${x(s[0])}</string><key>Artist</key><string>${x(s[1])}</string><key>Album</key><string>${x(s[2])}</string>${s[4]?`<key>Genre</key><string>${x(s[4])}</string>`:''}${s[3]?`<key>Year</key><integer>${s[3]}</integer>`:''}<key>Date Added</key><date>${new Date(now-s[5]*day).toISOString().slice(0,19)}Z</date>${s[7]?'<key>Compilation</key><true/>':''}<key>Persistent ID</key><string>${pid(i)}</string><key>Track Type</key><string>File</string><key>Location</key><string>file:///Users/piet/Music/Music/Media/${encodeURIComponent(s[1])}/${encodeURIComponent(s[0])}.mp3</string></dict>`;
+    s[6].forEach(n=>(pl[n]=pl[n]||[]).push(id));});
+  tr+=`<key>9999</key><dict><key>Track ID</key><integer>9999</integer><key>Name</key><string>Folge 12</string><key>Podcast</key><true/><key>Persistent ID</key><string>FFFF000000000001</string><key>Track Type</key><string>File</string><key>Location</key><string>file:///x.mp3</string></dict>`;
+  let pls=`<dict><key>Name</key><string>Mediathek</string><key>Master</key><true/><key>Playlist Items</key><array></array></dict><dict><key>Name</key><string>80er</string><key>Smart Info</key><data>AAAA</data><key>Playlist Items</key><array></array></dict>`;
+  for(const n in pl)pls+=`<dict><key>Name</key><string>${x(n)}</string><key>Playlist Items</key><array>${pl[n].map(id=>`<dict><key>Track ID</key><integer>${id}</integer></dict>`).join('')}</array></dict>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Major Version</key><integer>1</integer><key>Tracks</key><dict>${tr}</dict><key>Playlists</key><array>${pls}</array></dict></plist>`;
+}
+function buildLib(root){
+  const tracks=[],pls=[],byId=new Map();let skipped=0;
+  for(const k in (root.Tracks||{})){const r=root.Tracks[k];
+    if(!r.Location||(r['Track Type']&&r['Track Type']!=='File')||r.Podcast||r.Movie||r['TV Show']||r['Music Video']){skipped++;continue}
+    const t={id:r['Track ID'],pid:r['Persistent ID'],name:r.Name||'',artist:r.Artist||'',album:r.Album||'',genre:r.Genre||'',year:r.Year||0,added:r['Date Added']||'',comp:!!r.Compilation,pls:[]};
+    tracks.push(t);byId.set(t.id,t);}
+  for(const p of (root.Playlists||[])){
+    if(p.Master||p['Distinguished Kind']||p['Smart Info']||p.Folder||p.Visible===false)continue;
+    pls.push(p.Name);for(const it of (p['Playlist Items']||[])){const t=byId.get(it['Track ID']);if(t&&!t.pls.includes(p.Name))t.pls.push(p.Name)}}
+  return {tracks,pls:[...new Set(pls)].sort((a,b)=>a.localeCompare(b,'de')),skipped};
+}
+const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const dupKey=t=>{const a=norm(t.artist).replace(/\s(feat\.?|ft\.?|featuring)\s.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const n=norm(t.name).replace(/\s*[\(\[][^\)\]]*(remaster|version|mono|stereo|single)[^\)\]]*[\)\]]/g,'').replace(/\s+-\s+.*(remaster|version).*$/,'').replace(/\s(feat\.?|ft\.?)\s.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();return a+'|'+n};
+const genreKey=g=>norm(g).replace(/&/g,'and').replace(/\bn\b/g,'and').replace(/[^a-z0-9]/g,'');
+const asq=s=>String(s).replace(/[\r\n]+/g,' ').replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+function makeScript(app,changes,byPid,stamp){
+  const L=[`-- Mediathek-Check, erzeugt ${stamp}`,
+    `-- Vorher: rekordbox-Backup und in ${app==='Music'?'der Musik-App':'iTunes'} unter Einstellungen > Dateien "Ordner organisiert halten" ausschalten.`,
+    '-- Nachher in rekordbox: geänderte Tracks markieren > Tag-Informationen neu laden.',
+    'set anzahl to 0','set fehler to {}',`tell application "${app}"`,'\tset lib to library playlist 1'];
+  const names=new Set();for(const c of changes.values())(c.add||[]).forEach(n=>names.add(n));
+  for(const n of names)L.push(`\tif not (exists user playlist "${asq(n)}") then make new user playlist with properties {name:"${asq(n)}"}`);
+  for(const [pid,c] of changes){const t=byPid.get(pid);if(!t)continue;
+    L.push('\ttry',`\t\tset t to (first track of lib whose persistent ID is "${asq(pid)}")`);
+    if('year' in c)L.push(`\t\tset year of t to ${parseInt(c.year,10)||0}`);
+    if('genre' in c)L.push(`\t\tset genre of t to "${asq(c.genre)}"`);
+    for(const n of (c.add||[]))L.push(`\t\tif not (exists (some track of user playlist "${asq(n)}" whose persistent ID is "${asq(pid)}")) then duplicate t to user playlist "${asq(n)}"`);
+    L.push('\t\tset anzahl to anzahl + 1','\ton error',`\t\tset end of fehler to "${asq(t.artist+' – '+t.name)}"`,'\tend try');}
+  L.push('end tell','set msg to (anzahl as text) & " Songs aktualisiert."','if (count of fehler) > 0 then',"\tset AppleScript's text item delimiters to return",'\tset msg to msg & return & return & "Nicht geklappt bei:" & return & (fehler as text)',"\tset AppleScript's text item delimiters to \"\"",'end if','display dialog msg buttons {"OK"} default button "OK"');
+  return L.join('\n');
+}
+/*END*/
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let sug=new Map(),smp=null,yctl=null,T=[],PL=[],byPid=new Map(),ch=new Map(),sel=new Set(),view=[],shown=150,filter='new',q='',dl=null,thisYear=new Date().getFullYear();
+const iso=d=>d.toISOString().slice(0,10);
+const Y=t=>{const c=ch.get(t.pid);return c&&'year' in c?c.year:t.year};
+const G=t=>{const c=ch.get(t.pid);return c&&'genre' in c?c.genre:t.genre};
+const A=t=>(ch.get(t.pid)?.add)||[];
+const decOf=y=>!y?null:y<1950?1940:Math.floor(y/10)*10;
+const decLabel=d=>d===1940?'vor 1950':d>=2000?d+'er':String(d).slice(2)+'er';
+const ALB=/(best of|greatest|hits|collection|bravo|anthology|essentials|gold|ultimate|charts|remaster|deluxe|anniversary|sampler|compilation)/i;
+
+function load(text,isDemo){
+  let root;try{root=parsePlist(text)}catch(e){root=null}
+  if(!root||!root.Tracks){const e=$('#err');e.hidden=false;e.textContent='Das sieht nicht nach einer Library.xml aus. Bitte über Ablage → Mediathek → Mediathek exportieren… erzeugen.';return}
+  const lib=buildLib(root);T=lib.tracks;PL=lib.pls;byPid=new Map(T.map(t=>[t.pid,t]));ch=new Map();sel=new Set();sug=new Map();
+  const groups=new Map();for(const t of T){t.dk=dupKey(t);(groups.get(t.dk)||groups.set(t.dk,[]).get(t.dk)).push(t)}
+  for(const t of T){const g=groups.get(t.dk);t.dupN=g.length;
+    const ys=new Set(g.map(x=>x.year).filter(Boolean));
+    t.flag=!!t.year&&(t.comp||ALB.test(t.album)||/remaster/i.test(t.name)||ys.size>1||t.year>thisYear||t.year<1900)}
+  $('#start').hidden=true;$('#app').hidden=false;$('#list').hidden=false;$('#topActions').hidden=false;$('#demoNote').hidden=!isDemo;
+  $('#sub').textContent=`${T.length.toLocaleString('de-DE')} Songs · ${PL.length} eigene Playlists`+(lib.skipped?` · ${lib.skipped} Podcasts, Videos und Cloud-Titel ausgeblendet`:'');
+  const n=isDemo?0:loadDraft();if(n)$('#sub').textContent+=` · Entwurf mit ${n} Änderungen wiederhergestellt`;
+  setFilter('new');
+}
+function since(){return $('#since').value||'0000'}
+function genreGroups(){const m=new Map();for(const t of T){const g=G(t).trim();if(!g)continue;const k=genreKey(g);if(!m.has(k))m.set(k,new Map());const v=m.get(k);v.set(g,(v.get(g)||0)+1)}
+  return [...m.values()].filter(v=>v.size>1)}
+const F={
+  new:{l:'neu seit Datum',h:'Seit dem gewählten Datum hinzugefügt, neueste zuerst. Hier landen jeden Monat die frischen Songs.',f:t=>t.added.slice(0,10)>=since()},
+  nopl:{l:'in keiner Playlist',h:'Diese Songs liegen in keiner deiner eigenen Playlists. Intelligente Playlists zählen nicht mit.',f:t=>!t.pls.length&&!A(t).length},
+  noyear:{l:'ohne Jahr',h:'Ohne Jahr fehlen die Songs in den Jahrzehnt-Playlists.',f:t=>!Y(t)},
+  check:{l:'Jahr prüfen',h:'Compilation, Remaster oder Duplikate mit unterschiedlichem Jahr. Oft steht hier das Jahr der Neuauflage statt des Originals.',f:t=>t.flag&&!('year' in (ch.get(t.pid)||{}))},
+  nogenre:{l:'ohne Genre',h:'Diese Songs haben kein Genre.',f:t=>!G(t).trim()},
+  genre:{l:'Genre-Schreibweisen',h:'Gleiches Genre, verschieden geschrieben. Wähle die richtige Schreibweise und vereinheitliche.',f:null},
+  dup:{l:'mögliche Duplikate',h:'Gleicher Interpret und Titel. Nur zur Info: Hier wird nichts gelöscht, denn an der falschen Datei hängen sonst deine rekordbox-Cues. Remixe und Edits gelten nicht als Duplikat.',f:t=>t.dupN>1},
+  all:{l:'alle Songs',h:'',f:()=>true}
+};
+function testFor(id){if(id==='genre'){const s=new Set();genreGroups().forEach(v=>v.forEach((n,g)=>s.add(g)));return t=>s.has(G(t).trim())}
+  if(id.startsWith('y'))return t=>decOf(Y(t))===+id.slice(1);return F[id].f}
+function renderBins(){
+  $('#bins').innerHTML=Object.keys(F).map(id=>{const n=T.filter(testFor(id)).length;return `<button class="bin${filter===id?' on':''}${n?'':' zero'}" data-f="${id}"><b>${n.toLocaleString('de-DE')}</b><span>${F[id].l}</span></button>`}).join('');
+  const c=new Map();for(const t of T){const d=decOf(Y(t));if(d)c.set(d,(c.get(d)||0)+1)}
+  const ds=[...c.keys()].sort((a,b)=>a-b),mx=Math.max(1,...c.values());
+  $('#dec').innerHTML=ds.map(d=>`<button data-f="y${d}" class="${filter==='y'+d?'on':''}" aria-label="${decLabel(d)}: ${c.get(d)} Songs"><i style="height:${Math.round(c.get(d)/mx*100)}%"></i><b>${decLabel(d)}</b><small>${c.get(d)}</small></button>`).join('');
+}
+function setFilter(id){filter=id;sel.clear();
+  const test=testFor(id),qq=norm(q);
+  view=T.filter(test).filter(t=>!qq||norm(t.name+' '+t.artist+' '+t.album).includes(qq));
+  if(id==='new')view.sort((a,b)=>b.added.localeCompare(a.added));
+  else if(id==='dup')view.sort((a,b)=>a.dk.localeCompare(b.dk)||a.added.localeCompare(b.added));
+  else view.sort((a,b)=>a.artist.localeCompare(b.artist,'de')||a.name.localeCompare(b.name,'de'));
+  shown=150;
+  $('#ltitle').textContent=(id.startsWith('y')?decLabel(+id.slice(1)):F[id].l[0].toUpperCase()+F[id].l.slice(1))+` · ${view.length}`;
+  $('#lhint').textContent=id.startsWith('y')?'Songs dieses Jahrzehnts, nach dem aktuellen Jahr-Tag.':F[id].h;
+  renderBins();renderGV();renderTable();}
+function renderGV(){const gv=$('#gv');if(filter!=='genre'){gv.hidden=true;return}
+  const gs=genreGroups();gv.hidden=false;
+  gv.innerHTML=gs.length?gs.map((v,i)=>{const arr=[...v].sort((a,b)=>b[1]-a[1]);return `<div><div class="row">${arr.map(([g,n],j)=>`<label><input type="radio" name="g${i}" value="${esc(g)}" ${j?'':'checked'}> ${esc(g)} <span class="mute small">(${n})</span></label>`).join('')}<button type="button" data-unify="${i}">Vereinheitlichen</button></div></div>`}).join(''):'<div class="mute">Alles einheitlich geschrieben.</div>';
+  gv._groups=gs;}
+function rowHtml(t,i,prev){const c=ch.get(t.pid)||{};
+  const alt=filter==='dup'&&prev&&prev.dk!==t.dk?'':'';
+  return `<tr data-p="${esc(t.pid)}"${t._alt?' class="alt"':''}><td><input type="checkbox" class="sel" ${sel.has(t.pid)?'checked':''} aria-label="Auswählen"></td>
+  <td class="t"><b>${esc(t.name)}</b><span>${esc(t.artist)}</span>${t.dupN>1?` <span class="tag">${t.dupN}×</span>`:''}</td>
+  <td>${esc(t.album)}${t.comp?' <span class="mute small">· Compilation</span>':''}</td>
+  <td><input class="yr${'year' in c?' ed':''}" inputmode="numeric" maxlength="4" value="${Y(t)||''}" aria-label="Jahr">${sgHtml(t)}</td>
+  <td><input class="gn${'genre' in c?' ed':''}" list="genres" value="${esc(G(t))}" aria-label="Genre"></td>
+  <td>${t.pls.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}${A(t).map(n=>`<span class="chip add">+ ${esc(n)}<button type="button" data-rm="${esc(n)}" aria-label="Entfernen">×</button></span>`).join('')}</td>
+  <td class="small mute">${t.added?new Date(t.added).toLocaleDateString('de-DE'):''}</td></tr>`}
+const WEB=!window.claude;
+const SP_ID='c5517ec81bfe42e791bed692f8b22d5b',SP_RED=location.origin+location.pathname;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const spTok=()=>{try{return JSON.parse(store.get('mc_sp')||'null')}catch(e){return null}};
+async function spLogin(){const a=new Uint8Array(48);crypto.getRandomValues(a);const v=btoa(String.fromCharCode(...a)).replace(/[+/=]/g,c=>({'+':'-','/':'_','=':''}[c]));
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));const c=btoa(String.fromCharCode(...h)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  store.set('mc_spv',v);location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:SP_ID,redirect_uri:SP_RED,code_challenge_method:'S256',code_challenge:c})}
+async function spTokenReq(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:SP_ID,...body})});
+  if(!r.ok)throw new Error('token');const j=await r.json();const old=spTok()||{};store.set('mc_sp',JSON.stringify({at:j.access_token,rt:j.refresh_token||old.rt,exp:Date.now()+(j.expires_in-60)*1000}));}
+async function spAccess(){let t=spTok();if(!t)return null;if(Date.now()>t.exp){try{await spTokenReq({grant_type:'refresh_token',refresh_token:t.rt})}catch(e){store.set('mc_sp','');return null}t=spTok()}return t.at}
+async function spHandleRedirect(){const u=new URL(location.href),code=u.searchParams.get('code');if(!code)return;history.replaceState(null,'',SP_RED);
+  try{await spTokenReq({grant_type:'authorization_code',code,redirect_uri:SP_RED,code_verifier:store.get('mc_spv')||''})}catch(e){}}
+const cleanTitle=s=>s.replace(/\s*[\(\[][^\)\]]*(remaster|feat\.?|ft\.|with |single|album version|radio edit)[^\)\]]*[\)\]]/gi,'').replace(/\s+-\s+.*(remaster|version|edit).*$/i,'').trim();
+const mainArtist=a=>a.split(/\s+(feat\.?|ft\.?|featuring|&|x|and|und)\s+|,/i)[0].trim();
+const luc=s=>s.replace(/[+\-&|!(){}\[\]^"~*?:\\\/]/g,' ').replace(/\s+/g,' ').trim();
+const yr=d=>{const y=parseInt(String(d||'').slice(0,4),10);return y>=1900&&y<=thisYear?y:0};
+async function mbYear(t){const q=`recording:"${luc(cleanTitle(t.name))}" AND artist:"${luc(mainArtist(t.artist))}"`;
+  for(let k=0;k<2;k++){const r=await fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=15&query='+encodeURIComponent(q));
+    if(r.status===503){await sleep(2000);continue}if(!r.ok)return 0;const j=await r.json();
+    const ys=(j.recordings||[]).filter(x=>x.score>=90).map(x=>yr(x['first-release-date'])).filter(Boolean);return ys.length?Math.min(...ys):0}return 0}
+async function spYear(t){const at=await spAccess();if(!at)return null;const a=norm(mainArtist(t.artist));
+  const q=`track:${cleanTitle(t.name)} artist:${mainArtist(t.artist)}`;
+  for(let k=0;k<3;k++){const r=await fetch('https://api.spotify.com/v1/search?type=track&limit=10&q='+encodeURIComponent(q),{headers:{Authorization:'Bearer '+at}});
+    if(r.status===429){await sleep((+r.headers.get('Retry-After')||2)*1000);continue}if(!r.ok)return 0;const j=await r.json();
+    const ys=(j.tracks?.items||[]).filter(it=>it.artists.some(x=>norm(x.name).includes(a)||a.includes(norm(x.name)))).map(it=>yr(it.album.release_date)).filter(Boolean);return ys.length?Math.min(...ys):0}return 0}
+async function findYearsWeb(){const list=ybTargets();if(!list.length)return;yctl=new AbortController();$('#ybGo').hidden=true;$('#spConn').hidden=true;$('#ybStop').hidden=false;let done=0;
+  const sp=!!spTok();
+  try{for(const t of list){if(yctl.signal.aborted)break;const t0=Date.now();
+      $('#ybMsg').textContent=`Ermittle… ${done} von ${list.length} · noch ca. ${Math.ceil((list.length-done)*1.1/60)} Min.`;
+      const [m,s]=await Promise.all([mbYear(t).catch(()=>0),sp?spYear(t).catch(()=>0):Promise.resolve(null)]);
+      let y=0,sure=false,src=[];if(m)src.push('MusicBrainz '+m);if(s)src.push('Spotify '+s);
+      if(m&&s){y=Math.min(m,s);sure=Math.abs(m-s)<=0}else if(m){y=m;sure=true}else if(s){y=s;sure=false}
+      sug.set(t.pid,{year:y,sure,src:src.join(' · ')});done++;if(done%5===0||done===list.length)renderTable();
+      const w=1100-(Date.now()-t0);if(w>0)await sleep(w)}
+    $('#ybMsg').textContent=`${done} Songs geprüft. Blau: Quellen einig oder MusicBrainz sicher. Rot mit „?“: bitte kurz prüfen.`}
+  catch(e){$('#ybMsg').textContent=`Abgebrochen nach ${done} Songs (Verbindung?).`}
+  finally{if(yctl?.signal.aborted)$('#ybMsg').textContent=`Gestoppt nach ${done} Songs.`;yctl=null;$('#ybStop').hidden=true;saveDraft();renderTable()}}
+function saveDraft(){store.set('mc_draft',JSON.stringify({ch:[...ch],sug:[...sug]}))}
+function loadDraft(){try{const d=JSON.parse(store.get('mc_draft')||'null');if(!d)return 0;let n=0;for(const [p,c] of d.ch)if(byPid.has(p)){ch.set(p,c);n++}for(const [p,g] of d.sug)if(byPid.has(p))sug.set(p,g);return n}catch(e){return 0}}
+function sgHtml(t){const g=sug.get(t.pid);if(!g)return '';if(!g.year)return '<span class="sg mute">unbekannt</span>';if(g.year===Y(t))return '';
+  return `<span class="sg${g.sure?'':' unsure'}" title="${esc(g.src||'Claude')}"><button type="button" data-acc="1">${g.sure?'':'? '}${g.year} übernehmen</button></span>`}
+function ybTargets(){const src=sel.size?[...sel].map(p=>byPid.get(p)).filter(Boolean):view;return src.filter(t=>!sug.has(t.pid))}
+function renderYB(){const yb=$('#yb');const show=(WEB||!!smp)&&(sel.size>0||filter==='noyear'||filter==='check');yb.hidden=!show;if(!show)return;
+  const n=ybTargets().length;$('#spConn').hidden=!WEB||!!spTok()||!!yctl;if(!yctl){$('#ybGo').hidden=false;$('#ybGo').disabled=!n;$('#ybGo').textContent=n?WEB?`Jahre ermitteln (${n})`:`Jahre ermitteln (${Math.min(n,300)}${n>300?' von '+n:''})`:'Alle ermittelt'}
+  const sure=T.filter(t=>{const g=sug.get(t.pid);return g&&g.sure&&g.year&&g.year!==Y(t)}).length;
+  $('#ybAcc').hidden=!sure;$('#ybAcc').textContent=`Alle sicheren übernehmen (${sure})`}
+async function findYears(){const list=ybTargets().slice(0,300);if(!list.length||!smp)return;
+  yctl=new AbortController();$('#ybGo').hidden=true;$('#ybStop').hidden=false;let done=0;
+  try{for(let i=0;i<list.length;i+=50){if(yctl.signal.aborted)break;const part=list.slice(i,i+50);
+      $('#ybMsg').textContent=`Ermittle… ${done} von ${list.length}`;
+      const lines=part.map((t,j)=>`${j}\t${t.artist}\t${t.name}\t${t.album}\t${t.year||'-'}`).join('\n');
+      const res=await smp.json(`Du bekommst Songs aus einer DJ-Mediathek (Index, Interpret, Titel, Album, aktuelles Jahr-Tag). Nenne für jeden das Jahr der ERSTveröffentlichung genau dieser Aufnahme: nicht das Jahr eines Remasters, einer Compilation oder eines Samplers. Bei Remixen, Edits oder Neuaufnahmen das Jahr dieser Version. Setze sure nur auf true, wenn du dir wirklich sicher bist. Kennst du den Song nicht, year null.\nAntworte nur mit einem JSON-Array, z.B. [{"i":0,"year":1985,"sure":true}].\n\n${lines}`,{signal:yctl.signal,modelTier:'default'});
+      for(const r of (Array.isArray(res)?res:[])){const t=part[+r.i];if(!t)continue;const y=parseInt(r.year,10);sug.set(t.pid,{year:y>=1900&&y<=thisYear?y:0,sure:!!r.sure})}
+      part.forEach(t=>{if(!sug.has(t.pid))sug.set(t.pid,{year:0,sure:false})});done+=part.length;renderTable()}
+    $('#ybMsg').textContent=`${done} Songs geprüft. Blaue Vorschläge sind sicher, rote mit „?“ bitte kurz prüfen.`;
+  }catch(e){const m={cancelled:`Gestoppt nach ${done} Songs.`,rate_limited:'Gerade zu viele Anfragen. Bitte später nochmal.',not_granted:'Ohne Freigabe kann ich keine Jahre ermitteln.'};$('#ybMsg').textContent=m[e.code]||'Hat nicht geklappt, bitte nochmal versuchen.';if(e.code==='not_granted'||e.code==='sampling_disabled')smp=null}
+  finally{yctl=null;$('#ybStop').hidden=true;renderTable()}}
+function renderTable(){
+  if(filter==='dup'){let alt=false,last=null;for(const t of view){if(t.dk!==last){alt=!alt;last=t.dk}t._alt=alt}}else view.forEach(t=>t._alt=false);
+  $('#tb').innerHTML=view.length?view.slice(0,shown).map(rowHtml).join(''):`<tr><td colspan="7" class="empty">Nichts zu tun. ${filter==='new'?'Wähle oben ein früheres Datum, falls du mehr sehen willst.':''}</td></tr>`;
+  const m=$('#more');m.hidden=view.length<=shown;m.textContent=`Weitere ${Math.min(150,view.length-shown)} von ${view.length-shown} anzeigen`;
+  $('#all').checked=view.length>0&&view.every(t=>sel.has(t.pid));
+  const gs=new Set();T.forEach(t=>{const g=G(t).trim();if(g)gs.add(g)});
+  $('#genres').innerHTML=[...gs].sort((a,b)=>a.localeCompare(b,'de')).map(g=>`<option value="${esc(g)}">`).join('');
+  renderBulk();renderDock();renderYB();}
+function renderBulk(){renderYB();$('#bulk').classList.toggle('on',sel.size>0);$('#selN').textContent=`${sel.size} ausgewählt`;
+  const names=[...new Set([...PL,...[...ch.values()].flatMap(c=>c.add||[])])];
+  const cur=$('#bPl').value;$('#bPl').innerHTML='<option value="">Playlist wählen…</option>'+names.map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="__new">+ Neue Playlist…</option>';
+  if(cur)$('#bPl').value=cur;}
+function setCh(t,field,val){const c=ch.get(t.pid)||{};
+  if(field==='add'){c.add=val.length?val:undefined;if(!c.add)delete c.add}
+  else if(val===t[field])delete c[field];else c[field]=val;
+  if(Object.keys(c).length)ch.set(t.pid,c);else ch.delete(t.pid);}
+function renderDock(){if(T.length)saveDraft();const d=$('#dock');d.hidden=ch.size===0;
+  let y=0,g=0,a=0;for(const c of ch.values()){if('year' in c)y++;if('genre' in c)g++;a+=(c.add||[]).length}
+  const neu=[...new Set([...ch.values()].flatMap(c=>c.add||[]))].filter(n=>!PL.includes(n));
+  $('#sum').textContent=`${ch.size} Songs geändert · ${y}× Jahr · ${g}× Genre · ${a}× Playlist`+(neu.length?` · neu: ${neu.join(', ')}`:'');
+  if(!$('#prevWrap').hidden)$('#prev').textContent=script();}
+const script=()=>makeScript($('#target').value,ch,byPid,new Date().toLocaleString('de-DE'));
+function refresh(){renderBins();renderTable();if(filter==='genre')renderGV()}
+
+/* Events */
+const readFile=f=>{if(!f)return;const r=new FileReader();r.onload=()=>load(r.result,false);r.readAsText(f)};
+$('#file').addEventListener('change',e=>readFile(e.target.files[0]));
+$('#file2').addEventListener('change',e=>readFile(e.target.files[0]));
+$('#reload').addEventListener('click',()=>$('#file2').click());
+const dz=$('#drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');readFile(e.dataTransfer.files[0])});
+$('#demo').addEventListener('click',e=>{e.preventDefault();load(demoXML(),true)});
+const def=new Date(Date.now()-31*864e5);
+$('#since').value=store.get('mc_since')||iso(def);
+const li=store.get('mc_done');$('#lastinfo').textContent=li?`letzte Prüfung am ${new Date(li).toLocaleDateString('de-DE')}`:'Standard: letzte 31 Tage';
+$('#since').addEventListener('change',()=>{store.set('mc_since',$('#since').value);setFilter(filter)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){setFilter(b.dataset.f);$('#list').scrollIntoView({behavior:'smooth',block:'start'})}});
+let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{q=e.target.value;setFilter(filter)},200)});
+$('#more').addEventListener('click',()=>{shown+=150;renderTable()});
+const tb=$('#tb');
+tb.addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;const t=byPid.get(tr.dataset.p);if(!t)return;
+  if(e.target.classList.contains('sel')){e.target.checked?sel.add(t.pid):sel.delete(t.pid);renderBulk();return}
+  if(e.target.classList.contains('yr')){const v=e.target.value.trim();if(v&&!/^\d{4}$/.test(v)){e.target.value=Y(t)||'';return}setCh(t,'year',v?+v:0);e.target.classList.toggle('ed','year' in (ch.get(t.pid)||{}))}
+  if(e.target.classList.contains('gn')){setCh(t,'genre',e.target.value.trim());e.target.classList.toggle('ed','genre' in (ch.get(t.pid)||{}))}
+  renderBins();renderDock();});
+tb.addEventListener('click',e=>{const a=e.target.closest('[data-acc]');if(a){const t=byPid.get(a.closest('tr').dataset.p);setCh(t,'year',sug.get(t.pid).year);renderBins();renderTable();return}
+  const b=e.target.closest('[data-rm]');if(!b)return;const t=byPid.get(b.closest('tr').dataset.p);setCh(t,'add',A(t).filter(n=>n!==b.dataset.rm));refresh()});
+$('#all').addEventListener('change',e=>{view.forEach(t=>e.target.checked?sel.add(t.pid):sel.delete(t.pid));renderTable()});
+$('#allBtn').addEventListener('click',()=>{view.forEach(t=>sel.add(t.pid));renderTable()});
+$('#bClear').addEventListener('click',()=>{sel.clear();renderTable()});
+const each=fn=>{for(const p of sel){const t=byPid.get(p);if(t)fn(t)}refresh()};
+$('#bYearGo').addEventListener('click',()=>{const v=$('#bYear').value.trim();if(!/^\d{4}$/.test(v))return $('#bYear').focus();each(t=>setCh(t,'year',+v))});
+$('#bGenreGo').addEventListener('click',()=>{const v=$('#bGenre').value.trim();if(!v)return $('#bGenre').focus();each(t=>setCh(t,'genre',v))});
+$('#bPl').addEventListener('change',()=>{$('#bPlNew').hidden=$('#bPl').value!=='__new';if(!$('#bPlNew').hidden)$('#bPlNew').focus()});
+$('#bPlGo').addEventListener('click',()=>{let n=$('#bPl').value;if(n==='__new')n=$('#bPlNew').value.trim();if(!n)return;
+  each(t=>{if(!t.pls.includes(n)&&!A(t).includes(n))setCh(t,'add',[...A(t),n])});$('#bPlNew').value='';$('#bPlNew').hidden=true;$('#bPl').value=n});
+$('#gv').addEventListener('click',e=>{const b=e.target.closest('[data-unify]');if(!b)return;const i=+b.dataset.unify,grp=$('#gv')._groups[i];
+  const target=$(`#gv input[name=g${i}]:checked`).value;for(const t of T){const g=G(t).trim();if(grp.has(g)&&g!==target)setCh(t,'genre',target)}setFilter('genre')});
+$('#target').addEventListener('change',renderDock);
+$('#show').addEventListener('click',()=>{const w=$('#prevWrap');w.hidden=!w.hidden;$('#show').textContent=w.hidden?'Vorschau':'Vorschau aus';renderDock();if(!w.hidden)w.scrollIntoView({behavior:'smooth'})});
+$('#copy').addEventListener('click',async()=>{const b=$('#copy');try{await navigator.clipboard.writeText(script());b.textContent='Kopiert ✓'}catch(e){$('#prevWrap').hidden=false;$('#prev').textContent=script();b.textContent='Bitte aus der Vorschau kopieren'}setTimeout(()=>b.textContent='Skript kopieren',2500)});
+$('#dl').addEventListener('click',async()=>{try{await dl.save({filename:`Mediathek-Check ${iso(new Date())}.applescript`,data:script()})}catch(e){}});
+let sure=false;$('#drop2').addEventListener('click',()=>{const b=$('#drop2');if(!sure){sure=true;b.textContent='Wirklich verwerfen?';setTimeout(()=>{sure=false;b.textContent='Verwerfen'},3000);return}ch.clear();sug.clear();store.set('mc_draft','');sure=false;b.textContent='Verwerfen';refresh()});
+$('#done').addEventListener('click',()=>{const t=iso(new Date());store.set('mc_done',new Date().toISOString());store.set('mc_since',t);store.set('mc_draft','');$('#since').value=t;$('#lastinfo').textContent=`letzte Prüfung am ${new Date().toLocaleDateString('de-DE')}`;$('#done').textContent='Gespeichert ✓';setTimeout(()=>$('#done').textContent='Prüfung abschließen',2500)});
+$('#ybGo').addEventListener('click',()=>WEB?findYearsWeb():findYears());
+$('#spConn').addEventListener('click',()=>{saveDraft();spLogin()});
+$('#ybStop').addEventListener('click',()=>yctl?.abort());
+$('#ybAcc').addEventListener('click',()=>{for(const t of T){const g=sug.get(t.pid);if(g&&g.sure&&g.year&&g.year!==Y(t))setCh(t,'year',g.year)}refresh()});
+try{window.claude?.use?.('sample')?.then(f=>{smp=f;if(T.length)renderYB()}).catch(()=>{})}catch(e){}
+if(WEB){$('#dl').hidden=false;dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}}
+spHandleRedirect().then(()=>{const st=$('#spStart');if(WEB){st.hidden=false;st.textContent=spTok()?'Spotify ist verbunden.':'Tipp: Für die Jahressuche zuerst unten in der Liste „Mit Spotify verbinden“, MusicBrainz klappt auch ohne.'}});
+try{window.claude?.use?.('downloads')?.then(d=>{dl=d;$('#dl').hidden=!d}).catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>

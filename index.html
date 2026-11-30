@@ -96,6 +96,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
       </ol>
       <div class="row"><input type="file" id="file" accept=".xml"><button type="button" id="demo">Beispiel ansehen</button></div>
       <p id="err" class="tag" hidden></p>
+      <div class="row" id="spStartRow" hidden><button type="button" id="spConn0">Mit Spotify verbinden</button><span id="spIdBox0" hidden class="row"><input id="spIdIn0" placeholder="Spotify Client-ID" style="width:20em"><button type="button" id="spIdGo0">Speichern &amp; verbinden</button></span></div>
       <p class="small mute" id="spStart" hidden></p>
     </label>
   </div>
@@ -468,7 +469,11 @@ $('#ybStop').addEventListener('click',()=>yctl?.abort());
 $('#ybAcc').addEventListener('click',()=>{for(const t of T){const g=sug.get(t.pid);if(g&&g.sure&&g.year&&g.year!==Y(t))setCh(t,'year',g.year)}refresh()});
 try{window.claude?.use?.('sample')?.then(f=>{smp=f;if(T.length)renderYB()}).catch(()=>{})}catch(e){}
 if(WEB){$('#dl').hidden=false;dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}}
-spHandleRedirect().then(()=>{const st=$('#spStart');if(WEB){st.hidden=false;st.textContent=spTok()?'Spotify ist verbunden.':'Tipp: Für die Jahressuche zuerst unten in der Liste „Mit Spotify verbinden“, MusicBrainz klappt auch ohne.'}});
+spHandleRedirect().then(()=>{const st=$('#spStart');if(!WEB)return;st.hidden=false;const ok=!!spTok();$('#spStartRow').hidden=ok;
+  st.textContent=ok?'Spotify ist verbunden ✓':'Optional: Für die Jahressuche zuerst mit Spotify verbinden. MusicBrainz klappt auch ohne.'});
+$('#spConn0').addEventListener('click',e=>{e.preventDefault();if(!spId()){$('#spIdBox0').hidden=false;$('#spConn0').hidden=true;$('#spIdIn0').focus();return}spLogin()});
+$('#spIdIn0').addEventListener('click',e=>e.preventDefault());
+$('#spIdGo0').addEventListener('click',e=>{e.preventDefault();const v=$('#spIdIn0').value.trim();if(!/^[0-9a-f]{32}$/i.test(v)){$('#spIdIn0').focus();return}store.set('mc_spid',v);spLogin()});
 try{window.claude?.use?.('downloads')?.then(d=>{dl=d;$('#dl').hidden=!d}).catch(()=>{})}catch(e){}
 }
 </script>

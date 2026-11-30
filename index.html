@@ -373,7 +373,7 @@ async function findYearsWeb(){const list=ybTargets();if(!list.length)return;yctl
       if(m&&s){y=Math.min(m,s);sure=Math.abs(m-s)<=0}else if(m){y=m;sure=true}else if(s){y=s;sure=false}
       sug.set(t.pid,{year:y,sure,src:src.join(' · ')});done++;if(done%5===0||done===list.length)renderTable();
       const w=1100-(Date.now()-t0);if(w>0)await sleep(w)}
-    $('#ybMsg').textContent=`${done} Songs geprüft. Blau: Quellen einig oder MusicBrainz sicher. Rot mit „?“: bitte kurz prüfen.`}
+    $('#ybMsg').textContent=`${done} Songs geprüft. Mit „Alle übernehmen“ landen alle gefundenen Jahre im Skript.`}
   catch(e){$('#ybMsg').textContent=`Abgebrochen nach ${done} Songs (Verbindung?).`}
   finally{if(yctl?.signal.aborted)$('#ybMsg').textContent=`Gestoppt nach ${done} Songs.`;yctl=null;$('#ybStop').hidden=true;saveDraft();renderTable()}}
 function saveDraft(){store.set('mc_draft',JSON.stringify({ch:[...ch],sug:[...sug]}))}
@@ -383,8 +383,8 @@ function sgHtml(t){const g=sug.get(t.pid);if(!g)return '';if(!g.year)return '<sp
 function ybTargets(){const src=sel.size?[...sel].map(p=>byPid.get(p)).filter(Boolean):view;return src.filter(t=>!sug.has(t.pid))}
 function renderYB(){const yb=$('#yb');const show=(WEB||!!smp)&&(sel.size>0||filter==='noyear'||filter==='check');yb.hidden=!show;if(!show)return;
   const n=ybTargets().length;$('#spConn').hidden=!WEB||!!spTok()||!!yctl;if(!yctl){$('#ybGo').hidden=false;$('#ybGo').disabled=!n;$('#ybGo').textContent=n?WEB?`Jahre ermitteln (${n})`:`Jahre ermitteln (${Math.min(n,300)}${n>300?' von '+n:''})`:'Alle ermittelt'}
-  const sure=T.filter(t=>{const g=sug.get(t.pid);return g&&g.sure&&g.year&&g.year!==Y(t)}).length;
-  $('#ybAcc').hidden=!sure;$('#ybAcc').textContent=`Alle sicheren übernehmen (${sure})`}
+  const open=T.filter(t=>{const g=sug.get(t.pid);return g&&g.year&&g.year!==Y(t)}).length;
+  $('#ybAcc').hidden=!open;$('#ybAcc').textContent=`Alle übernehmen (${open})`}
 async function findYears(){const list=ybTargets().slice(0,300);if(!list.length||!smp)return;
   yctl=new AbortController();$('#ybGo').hidden=true;$('#ybStop').hidden=false;let done=0;
   try{for(let i=0;i<list.length;i+=50){if(yctl.signal.aborted)break;const part=list.slice(i,i+50);
@@ -393,7 +393,7 @@ async function findYears(){const list=ybTargets().slice(0,300);if(!list.length||
       const res=await smp.json(`Du bekommst Songs aus einer DJ-Mediathek (Index, Interpret, Titel, Album, aktuelles Jahr-Tag). Nenne für jeden das Jahr der ERSTveröffentlichung genau dieser Aufnahme: nicht das Jahr eines Remasters, einer Compilation oder eines Samplers. Bei Remixen, Edits oder Neuaufnahmen das Jahr dieser Version. Setze sure nur auf true, wenn du dir wirklich sicher bist. Kennst du den Song nicht, year null.\nAntworte nur mit einem JSON-Array, z.B. [{"i":0,"year":1985,"sure":true}].\n\n${lines}`,{signal:yctl.signal,modelTier:'default'});
       for(const r of (Array.isArray(res)?res:[])){const t=part[+r.i];if(!t)continue;const y=parseInt(r.year,10);sug.set(t.pid,{year:y>=1900&&y<=thisYear?y:0,sure:!!r.sure})}
       part.forEach(t=>{if(!sug.has(t.pid))sug.set(t.pid,{year:0,sure:false})});done+=part.length;renderTable()}
-    $('#ybMsg').textContent=`${done} Songs geprüft. Blaue Vorschläge sind sicher, rote mit „?“ bitte kurz prüfen.`;
+    $('#ybMsg').textContent=`${done} Songs geprüft. Mit „Alle übernehmen“ landen alle gefundenen Jahre im Skript.`;
   }catch(e){const m={cancelled:`Gestoppt nach ${done} Songs.`,rate_limited:'Gerade zu viele Anfragen. Bitte später nochmal.',not_granted:'Ohne Freigabe kann ich keine Jahre ermitteln.'};$('#ybMsg').textContent=m[e.code]||'Hat nicht geklappt, bitte nochmal versuchen.';if(e.code==='not_granted'||e.code==='sampling_disabled')smp=null}
   finally{yctl=null;$('#ybStop').hidden=true;renderTable()}}
 function renderTable(){
@@ -466,7 +466,7 @@ $('#ybGo').addEventListener('click',()=>WEB?findYearsWeb():findYears());
 $('#spConn').addEventListener('click',()=>{if(!spId()){$('#spIdBox').hidden=false;$('#spIdIn').focus();return}saveDraft();spLogin()});
 $('#spIdGo').addEventListener('click',()=>{const v=$('#spIdIn').value.trim();if(!/^[0-9a-f]{32}$/i.test(v)){$('#spIdIn').focus();return}store.set('mc_spid',v);saveDraft();spLogin()});
 $('#ybStop').addEventListener('click',()=>yctl?.abort());
-$('#ybAcc').addEventListener('click',()=>{for(const t of T){const g=sug.get(t.pid);if(g&&g.sure&&g.year&&g.year!==Y(t))setCh(t,'year',g.year)}refresh()});
+$('#ybAcc').addEventListener('click',()=>{for(const t of T){const g=sug.get(t.pid);if(g&&g.year&&g.year!==Y(t))setCh(t,'year',g.year)}refresh()});
 try{window.claude?.use?.('sample')?.then(f=>{smp=f;if(T.length)renderYB()}).catch(()=>{})}catch(e){}
 if(WEB){$('#dl').hidden=false;dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}}
 spHandleRedirect().then(()=>{const st=$('#spStart');if(!WEB)return;st.hidden=false;const ok=!!spTok();$('#spStartRow').hidden=ok;

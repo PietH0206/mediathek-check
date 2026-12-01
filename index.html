@@ -127,7 +127,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <section class="band" id="cfgView" hidden style="padding-top:0"><div class="wrap">
   <div class="cfgbox">
     <div class="row" style="justify-content:space-between"><h2>Kategorien &amp; Automatik</h2><button type="button" id="cfgClose">Schließen</button></div>
-    <p class="mute small">Jeder Song bekommt genau eine dieser Kategorien als Genre. Die Stichworte werden mit den Genre-Angaben von MusicBrainz und Apple Music verglichen und mit dem bisherigen Genre. Das genaueste Stichwort gewinnt, „german pop“ schlägt also „pop“.</p>
+    <p class="mute small">Jeder Song bekommt genau eine dieser Kategorien als Genre. Passt keine, legt die Seite selbst eine neue an. Die kannst du umbenennen, mit Stichworten in eine andere übernehmen oder löschen, dann wird sie nicht wieder angelegt. Die Stichworte werden mit den Genre-Angaben von MusicBrainz und Apple Music verglichen und mit dem bisherigen Genre. Das genaueste Stichwort gewinnt, „german pop“ schlägt also „pop“.</p>
     <div id="cfgBody"></div>
   </div>
 </div></section>
@@ -293,7 +293,7 @@ const iso=d=>d.toISOString().slice(0,10);
 const thisYear=new Date().getFullYear();
 
 /* ---------- Einstellungen ---------- */
-const DEF={autoYear:true,autoGenre:true,replace:'outside',playlist:false,cats:[
+const DEF={autoYear:true,autoGenre:true,autoNew:true,blocked:[],replace:'outside',playlist:false,cats:[
   {n:'Pop',k:'pop, dance pop, synthpop, synth pop, electropop, europop, teen pop, adult contemporary, singer songwriter, k pop'},
   {n:'Dance & House',k:'dance, house, edm, electro, electronic, electronica, eurodance, trance, techno, big room, club, deep house, progressive house, electro house, tropical house, hardstyle, eurobeat'},
   {n:'Hip-Hop & R&B',k:'hip hop, hiphop, hip hop rap, rap, trap, r and b, rnb, rhythm and blues, contemporary r and b, r and b soul, urban, grime, gangsta rap, pop rap'},
@@ -313,6 +313,13 @@ const ntag=s=>norm(s).replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
 let CK=[];const catNames=()=>CK.map(c=>c.n);
 function compileCats(){CK=cfg.cats.filter(c=>c.n.trim()).map(c=>({n:c.n.trim(),kw:[...new Set([ntag(c.n),...c.k.split(',').map(ntag)].filter(Boolean))]}))}
 compileCats();
+const TR={'classical':'Klassik','childrens music':'Kindermusik','children s music':'Kindermusik','holiday':'Weihnachten','christmas':'Weihnachten','world':'Weltmusik','new age':'Entspannung','easy listening':'Easy Listening','spoken word':'Hörbuch & Wort','fitness and workout':'Workout','singer songwriter':'Singer-Songwriter'};
+const NOGO=new Set(['music','musik','german','deutsch','english','vocal','vocals','female vocalists','male vocalists','seen live','instrumental','cover','covers','unknown','other','various','soundtracks']);
+function newCat(cands){if(!cfg.autoNew)return '';
+  for(const [name] of cands){const key=ntag(name);if(key.length<3||NOGO.has(key)||/\d/.test(key)||(cfg.blocked||[]).includes(key))continue;
+    const n=TR[key]||name.replace(/\b\w/g,c=>c.toUpperCase());if(CK.some(c=>ntag(c.n)===ntag(n)))return n;
+    cfg.cats.push({n,k:key,auto:true});saveCfg();compileCats();newCats++;return n}return ''}
+let newCats=0;
 function catOf(tags){const sc=new Array(CK.length).fill(0);
   for(const [tag,w] of tags){const tg=' '+ntag(tag)+' ';let best=-1,bl=0;
     CK.forEach((c,i)=>c.kw.forEach(k=>{if(k.length>bl&&tg.includes(' '+k+' ')){best=i;bl=k.length}}));
@@ -343,7 +350,8 @@ function applyRules(t){const inf=info.get(t.pid)||{},c=ch.get(t.pid)||{};
     else if('year' in c)setCh(t,'year',t.year);}
   if(!man.has(t.pid+'|g')){const cur=t.genre.trim(),names=catNames();
     const may=!cur||(cfg.replace==='outside'&&!names.includes(cur))||cfg.replace==='all';
-    const cat=cfg.autoGenre&&may?catOf([...(inf.t||[]),...(cur?[[cur,1.5]]:[])]):'';
+    let cat=cfg.autoGenre&&may?catOf([...(inf.t||[]),...(cur?[[cur,1.5]]:[])]):'';
+    if(cfg.autoGenre&&may&&!cat&&inf.c?.length)cat=newCat(inf.c);
     setCh(t,'genre',cat||t.genre);}
   if(!man.has(t.pid+'|p')){const names=catNames(),g=G(t).trim();const add=A(t).filter(n=>!names.includes(n));
     if(cfg.playlist&&names.includes(g)&&!t.pls.includes(g))add.push(g);setCh(t,'add',add);}}
@@ -367,9 +375,9 @@ async function mbInfo(t){const ma=mainArtist(t.artist);
   recs.slice(0,3).forEach(x=>(x.tags||[]).forEach(g=>tags.push([g.name,3])));
   const aid=recs[0]['artist-credit']?.[0]?.artist?.id;
   if(aid){if(!art.has(aid)){const a=await mbGet(`https://musicbrainz.org/ws/2/artist/${aid}?inc=genres+tags&fmt=json`);
-      const at=[];(a?.genres||[]).sort((p,q)=>q.count-p.count).slice(0,6).forEach(g=>at.push([g.name,2]));(a?.tags||[]).sort((p,q)=>q.count-p.count).slice(0,6).forEach(g=>at.push([g.name,1]));art.set(aid,at)}
-    tags.push(...art.get(aid))}
-  return {y:y<9999?y:0,t:tags}}
+      const at=[];at.c=(a?.genres||[]).sort((p,q)=>q.count-p.count).slice(0,3).map(g=>g.name);(a?.genres||[]).sort((p,q)=>q.count-p.count).slice(0,6).forEach(g=>at.push([g.name,2]));(a?.tags||[]).sort((p,q)=>q.count-p.count).slice(0,6).forEach(g=>at.push([g.name,1]));art.set(aid,{t:at,c:at.c})}
+    const av=art.get(aid);tags.push(...(Array.isArray(av)?av:av.t));var cur=Array.isArray(av)?[]:av.c||[]}
+  return {y:y<9999?y:0,t:tags,c:(cur||[]).map(n=>[n,2])}}
 let jpN=0;
 function jsonp(url){return new Promise((res,rej)=>{const cb='mcjp'+(++jpN),s=document.createElement('script');
   const done=()=>{clearTimeout(to);delete window[cb];s.remove()};const to=setTimeout(()=>{done();rej(new Error('timeout'))},20000);
@@ -379,14 +387,15 @@ async function itInfo(t){const ma=mainArtist(t.artist),core=ntag(cleanTitle(t.na
     try{const j=await jsonp('https://itunes.apple.com/search?media=music&entity=song&country=de&lang=en_us&limit=15&term='+encodeURIComponent(ma+' '+cleanTitle(t.name)));
       const hits=(j.results||[]).filter(r=>sameArtist(r.artistName,ma)&&ntag(r.trackName).includes(core));
       const ys=hits.map(r=>yr(r.releaseDate)).filter(Boolean);
-      return {y:ys.length?Math.min(...ys):0,t:hits.slice(0,6).map(r=>[r.primaryGenreName||'',2])}}
+      const gs=hits.slice(0,6).map(r=>[r.primaryGenreName||'',2]);return {y:ys.length?Math.min(...ys):0,t:gs,c:gs.map(([n])=>[n,3])}}
     catch(e){setMsg('Apple Music macht kurz Pause, es geht gleich weiter …');await sleep(60000)}}
   throw new Error('it')}
 async function lookup(t){const [m,i]=await Promise.all([mbInfo(t).catch(()=>null),itInfo(t).catch(()=>null)]);
   if(!m&&!i)return false;const src=[],ys=[];
   if(m?.y){ys.push(m.y);src.push('MusicBrainz '+m.y)}if(i?.y){ys.push(i.y);src.push('Apple '+i.y)}
   const tg=new Map();[...(m?.t||[]),...(i?.t||[])].forEach(([n,w])=>{if(n)tg.set(n,(tg.get(n)||0)+w)});
-  info.set(t.pid,{y:ys.length?Math.min(...ys):0,t:[...tg].sort((a,b)=>b[1]-a[1]).slice(0,10),s:src.join(' · ')});return true}
+  const cc=new Map();[...(i?.c||[]),...(m?.c||[])].forEach(([n,w])=>{if(n)cc.set(n,(cc.get(n)||0)+w)});
+  info.set(t.pid,{y:ys.length?Math.min(...ys):0,t:[...tg].sort((a,b)=>b[1]-a[1]).slice(0,10),c:[...cc].sort((a,b)=>b[1]-a[1]).slice(0,4),s:src.join(' · ')});return true}
 function setMsg(s){$('#ybMsg').textContent=s}
 async function runLookup(){if(run||demo)return;const list=T.filter(needsLookup).sort((a,b)=>b.added.localeCompare(a.added));if(!list.length)return renderYB();
   run=new AbortController();renderYB();let done=0;
@@ -400,7 +409,7 @@ function renderYB(){const n=demo?0:T.filter(needsLookup).length;
   $('#ybGo').textContent=`Weiter suchen (${n} Songs · ca. ${Math.max(1,Math.ceil(n*3.3/60))} Min.)`;
   if(run)return;
   const auto=T.filter(t=>{const c=ch.get(t.pid);return c&&(('year' in c&&!man.has(t.pid+'|y'))||('genre' in c&&!man.has(t.pid+'|g')))}).length;
-  setMsg(demo?`Beispieldaten: ${auto} Songs automatisch zugeordnet, nur anhand des bisherigen Genres.`:n?`Noch ${n} Songs ohne Internet-Suche. Gefundene Jahre und Kategorien werden automatisch eingetragen.`:`Fertig ✓ ${auto} Songs automatisch zugeordnet. Prüfen musst du nichts, kannst aber jederzeit selbst ändern.`)}
+  setMsg(demo?`Beispieldaten: ${auto} Songs automatisch zugeordnet, nur anhand des bisherigen Genres.`:n?`Noch ${n} Songs ohne Internet-Suche. Gefundene Jahre und Kategorien werden automatisch eingetragen.`:`Fertig ✓ ${auto} Songs automatisch zugeordnet${newCats?`, ${newCats} neue Kategorie${newCats>1?'n':''} angelegt (siehe „Kategorien“)`:''}. Prüfen musst du nichts, kannst aber jederzeit selbst ändern.`)}
 
 /* ---------- Laden ---------- */
 function load(text,isDemo){
@@ -480,18 +489,19 @@ function renderCfg(){
     <label><input type="checkbox" id="oYear" ${cfg.autoYear?'checked':''}> Jahr automatisch eintragen (fehlende Jahre und Jahre von Compilations oder Remastern)</label>
     <label><input type="checkbox" id="oGenre" ${cfg.autoGenre?'checked':''}> Kategorie automatisch als Genre eintragen</label>
     <label>Vorhandene Genres <select id="oRep"><option value="empty">nur leere füllen</option><option value="outside">ersetzen, wenn nicht in meiner Liste</option><option value="all">immer neu bestimmen</option></select></label>
+    <label><input type="checkbox" id="oNew" ${cfg.autoNew?'checked':''}> Neue Kategorie anlegen, wenn keine passt (aus den Genres von Apple Music und MusicBrainz)</label>
     <label><input type="checkbox" id="oPl" ${cfg.playlist?'checked':''}> Zusätzlich in eine Playlist mit dem Namen der Kategorie legen</label></div>
   <table class="ctab"><thead><tr><th>Kategorie</th><th>Stichworte, mit Komma getrennt</th><th></th></tr></thead><tbody>
-  ${cfg.cats.map((c,i)=>`<tr data-i="${i}"><td><input class="cn" value="${esc(c.n)}" aria-label="Name"></td><td><input class="ck" value="${esc(c.k)}" aria-label="Stichworte"></td><td><button type="button" data-del="${i}" aria-label="${esc(c.n)} löschen">×</button></td></tr>`).join('')}
+  ${cfg.cats.map((c,i)=>`<tr data-i="${i}"><td><input class="cn" value="${esc(c.n)}" aria-label="Name">${c.auto?'<span class="sg tag">automatisch angelegt</span>':''}</td><td><input class="ck" value="${esc(c.k)}" aria-label="Stichworte"></td><td><button type="button" data-del="${i}" aria-label="${esc(c.n)} löschen">×</button></td></tr>`).join('')}
   </tbody></table><div class="row" style="margin-top:12px"><button type="button" id="cAdd">+ Kategorie</button><button type="button" id="cReset">Standard wiederherstellen</button></div>`;
   $('#oRep').value=cfg.replace}
 function cfgChanged(){saveCfg();compileCats();if(T.length){applyAll();refresh()}}
 $('#cfgBody').addEventListener('change',()=>{
-  cfg.autoYear=$('#oYear').checked;cfg.autoGenre=$('#oGenre').checked;cfg.replace=$('#oRep').value;cfg.playlist=$('#oPl').checked;
+  cfg.autoYear=$('#oYear').checked;cfg.autoGenre=$('#oGenre').checked;cfg.replace=$('#oRep').value;cfg.playlist=$('#oPl').checked;cfg.autoNew=$('#oNew').checked;
   document.querySelectorAll('#cfgBody tr[data-i]').forEach(tr=>{const c=cfg.cats[+tr.dataset.i];c.n=tr.querySelector('.cn').value;c.k=tr.querySelector('.ck').value});cfgChanged()});
 let rs=false;
 $('#cfgBody').addEventListener('click',e=>{const d=e.target.closest('[data-del]');
-  if(d){cfg.cats.splice(+d.dataset.del,1);renderCfg();cfgChanged();return}
+  if(d){const gone=cfg.cats[+d.dataset.del];if(gone?.auto){cfg.blocked=[...(cfg.blocked||[]),ntag(gone.k||gone.n)]}cfg.cats.splice(+d.dataset.del,1);renderCfg();cfgChanged();return}
   if(e.target.id==='cAdd'){cfg.cats.push({n:'',k:''});renderCfg();document.querySelector('#cfgBody tr:last-child .cn').focus();return}
   if(e.target.id==='cReset'){if(!rs){rs=true;e.target.textContent='Wirklich zurücksetzen?';setTimeout(()=>{rs=false;const b=$('#cReset');if(b)b.textContent='Standard wiederherstellen'},3000);return}
     rs=false;cfg=clone(DEF);renderCfg();cfgChanged()}});
